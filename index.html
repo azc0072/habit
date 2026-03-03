@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #F5EFE6;
+    --warm: #EDE0CE;
+    --sand: #D4B896;
+    --clay: #B8956A;
+    --earth: #8B6848;
+    --dark: #3C2A1A;
+    --soft: #7A6553;
+    --ring: #C9A882;
+  }
+
+  body {
+    background: var(--cream);
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    color: var(--dark);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background-image: 
+      radial-gradient(ellipse at 15% 15%, rgba(212,184,150,0.35) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 80%, rgba(184,149,106,0.2) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(245,239,230,0.6) 0%, transparent 70%);
+  }
+
+  .widget {
+    width: 100%;
+    max-width: 380px;
+    background: rgba(255,253,250,0.72);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgba(212,184,150,0.45);
+    border-radius: 24px;
+    padding: 36px 32px 32px;
+    box-shadow: 
+      0 2px 0px rgba(255,255,255,0.9) inset,
+      0 4px 24px rgba(60,42,26,0.07),
+      0 16px 48px rgba(184,149,106,0.12),
+      0 1px 2px rgba(60,42,26,0.04);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .widget::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 10%; right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent);
+  }
+
+  /* SETUP SCREEN */
+  .setup-screen {
+    display: none;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .setup-screen.active { display: flex; }
+
+  .setup-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--soft);
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .setup-input {
+    width: 100%;
+    background: rgba(255,255,255,0.55);
+    border: 1px solid rgba(212,184,150,0.5);
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--dark);
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .setup-input:focus { 
+    border-color: var(--clay); 
+    box-shadow: 0 0 0 3px rgba(184,149,106,0.12);
+  }
+  .setup-input::placeholder { color: var(--sand); font-style: italic; }
+
+  .goal-selector {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .goal-btn {
+    width: 40px; height: 40px;
+    border: 1px solid var(--ring);
+    background: rgba(255,255,255,0.5);
+    border-radius: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--soft);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .goal-btn:hover { border-color: var(--clay); color: var(--clay); background: rgba(255,255,255,0.8); }
+  .goal-btn.selected { 
+    background: var(--clay); 
+    border-color: var(--clay); 
+    color: white; 
+  }
+
+  .emoji-selector {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .emoji-opt {
+    font-size: 22px;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+    line-height: 1;
+  }
+  .emoji-opt:hover { background: var(--warm); }
+  .emoji-opt.selected { border-color: var(--clay); background: var(--warm); }
+
+  .setup-btn {
+    margin-top: 8px;
+    padding: 14px;
+    background: var(--dark);
+    color: var(--cream);
+    border: none;
+    border-radius: 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+    box-shadow: 0 4px 14px rgba(60,42,26,0.18);
+  }
+  .setup-btn:hover { background: var(--earth); transform: translateY(-1px); }
+  .setup-btn:active { transform: translateY(0); }
+
+  /* TRACKER SCREEN */
+  .tracker-screen {
+    display: none;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .tracker-screen.active { display: flex; }
+
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .habit-emoji { font-size: 28px; line-height: 1; margin-bottom: 6px; }
+  .habit-name {
+    font-size: 26px;
+    font-weight: 300;
+    color: var(--dark);
+    line-height: 1.1;
+    font-style: italic;
+    letter-spacing: 0.01em;
+  }
+
+  .week-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--sand);
+    text-align: right;
+    padding-top: 4px;
+  }
+
+  /* PROGRESS RING */
+  .ring-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .ring-container {
+    position: relative;
+    width: 160px;
+    height: 160px;
+  }
+
+  .ring-svg {
+    width: 160px;
+    height: 160px;
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--warm);
+    stroke-width: 6;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--clay);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 408;
+    stroke-dashoffset: 408;
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .ring-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .ring-count {
+    font-size: 42px;
+    font-weight: 300;
+    color: var(--dark);
+    line-height: 1;
+    display: block;
+  }
+
+  .ring-goal-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--soft);
+    letter-spacing: 0.1em;
+  }
+
+  /* DAYS GRID */
+  .days-section {}
+
+  .days-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--sand);
+    margin-bottom: 12px;
+  }
+
+  .days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+
+  .day-cell {
+    aspect-ratio: 1;
+    border: 1px solid var(--warm);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    background: rgba(255,255,255,0.45);
+  }
+
+  .day-cell:hover { border-color: var(--clay); background: rgba(255,255,255,0.75); }
+
+  .day-cell.done {
+    background: var(--clay);
+    border-color: var(--clay);
+    box-shadow: 0 2px 8px rgba(184,149,106,0.35);
+  }
+
+  .day-cell.done::after {
+    content: '✓';
+    color: white;
+    font-size: 14px;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+  }
+
+  .day-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 8px;
+    color: var(--sand);
+    letter-spacing: 0.05em;
+    text-align: center;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+
+  .day-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* BUTTONS */
+  .actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn-log {
+    flex: 1;
+    padding: 14px;
+    background: var(--dark);
+    color: var(--cream);
+    border: none;
+    border-radius: 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 14px rgba(60,42,26,0.18);
+  }
+  .btn-log:hover { background: var(--earth); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(60,42,26,0.22); }
+  .btn-log:active { transform: scale(0.98) translateY(0); }
+  .btn-log.done-today {
+    background: var(--sand);
+    cursor: default;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .btn-settings {
+    width: 46px;
+    border: 1px solid rgba(212,184,150,0.6);
+    background: rgba(255,255,255,0.5);
+    border-radius: 14px;
+    cursor: pointer;
+    color: var(--soft);
+    font-size: 16px;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .btn-settings:hover { border-color: var(--clay); color: var(--clay); background: rgba(255,255,255,0.8); }
+
+  /* STATUS MESSAGE */
+  .status-msg {
+    font-size: 13px;
+    font-style: italic;
+    color: var(--soft);
+    text-align: center;
+    min-height: 18px;
+    letter-spacing: 0.02em;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .status-msg.visible { opacity: 1; }
+
+  /* COMPLETE STATE */
+  .complete-badge {
+    display: none;
+    background: linear-gradient(135deg, var(--sand), var(--clay));
+    color: white;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(184,149,106,0.3);
+  }
+  .complete-badge.visible { display: block; }
+
+  /* SETUP TITLE */
+  .setup-title {
+    font-size: 22px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--dark);
+    margin-bottom: 4px;
+  }
+  .setup-subtitle {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--sand);
+  }
+</style>
+</head>
+<body>
+
+<div class="widget">
+
+  <!-- SETUP SCREEN -->
+  <div class="setup-screen" id="setupScreen">
+    <div>
+      <div class="setup-title">Nuevo hábito</div>
+      <div class="setup-subtitle">Configura tu tracker</div>
+    </div>
+
+    <div>
+      <span class="setup-label">¿Qué quieres rastrear?</span>
+      <input class="setup-input" id="habitNameInput" placeholder="ej. entrenar, meditar..." maxlength="30" />
+    </div>
+
+    <div>
+      <span class="setup-label">Icono</span>
+      <div class="emoji-selector">
+        <span class="emoji-opt selected" data-emoji="🏋️">🏋️</span>
+        <span class="emoji-opt" data-emoji="🧘">🧘</span>
+        <span class="emoji-opt" data-emoji="🏃">🏃</span>
+        <span class="emoji-opt" data-emoji="📚">📚</span>
+        <span class="emoji-opt" data-emoji="✍️">✍️</span>
+        <span class="emoji-opt" data-emoji="🎨">🎨</span>
+        <span class="emoji-opt" data-emoji="🌿">🌿</span>
+        <span class="emoji-opt" data-emoji="💧">💧</span>
+        <span class="emoji-opt" data-emoji="🎵">🎵</span>
+        <span class="emoji-opt" data-emoji="🌅">🌅</span>
+      </div>
+    </div>
+
+    <div>
+      <span class="setup-label">Meta semanal (días)</span>
+      <div class="goal-selector">
+        <button class="goal-btn" data-val="1">1</button>
+        <button class="goal-btn" data-val="2">2</button>
+        <button class="goal-btn" data-val="3">3</button>
+        <button class="goal-btn selected" data-val="4">4</button>
+        <button class="goal-btn" data-val="5">5</button>
+        <button class="goal-btn" data-val="6">6</button>
+        <button class="goal-btn" data-val="7">7</button>
+      </div>
+    </div>
+
+    <button class="setup-btn" id="saveSetupBtn">Crear tracker →</button>
+  </div>
+
+  <!-- TRACKER SCREEN -->
+  <div class="tracker-screen" id="trackerScreen">
+
+    <div class="header">
+      <div>
+        <div class="habit-emoji" id="habitEmoji">🏋️</div>
+        <div class="habit-name" id="habitNameDisplay">entrenar</div>
+      </div>
+      <div class="week-label" id="weekLabel">semana actual</div>
+    </div>
+
+    <div class="ring-section">
+      <div class="ring-container">
+        <svg class="ring-svg" viewBox="0 0 160 160">
+          <circle class="ring-bg" cx="80" cy="80" r="65"/>
+          <circle class="ring-progress" id="ringProgress" cx="80" cy="80" r="65"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-count" id="ringCount">0</span>
+          <span class="ring-goal-text" id="ringGoalText">de 4</span>
+        </div>
+      </div>
+      <div class="complete-badge" id="completeBadge">✦ meta completada ✦</div>
+    </div>
+
+    <div class="days-section">
+      <div class="days-label">esta semana</div>
+      <div class="days-grid" id="daysGrid"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-log" id="logBtn">+ Registrar hoy</button>
+      <button class="btn-settings" id="settingsBtn" title="Configurar">⚙</button>
+    </div>
+
+    <div class="status-msg" id="statusMsg"></div>
+
+  </div>
+
+</div>
+
+<script>
+  // ── STATE ─────────────────────────────────────────────────────────
+  const STORAGE_KEY = 'habit_tracker_v1';
+  let state = {
+    habitName: '',
+    emoji: '🏋️',
+    weekGoal: 4,
+    // days done per week, keyed by "YYYY-WW"
+    weekData: {}
+  };
+
+  const DAY_NAMES = ['L','M','X','J','V','S','D'];
+
+  // ── STORAGE ───────────────────────────────────────────────────────
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) state = { ...state, ...JSON.parse(raw) };
+    } catch(e) {}
+  }
+
+  // ── WEEK HELPERS ──────────────────────────────────────────────────
+  function getWeekKey(date) {
+    const d = new Date(date);
+    d.setHours(0,0,0,0);
+    d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+    const yearStart = new Date(d.getFullYear(), 0, 1);
+    const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return `${d.getFullYear()}-W${String(weekNo).padStart(2,'0')}`;
+  }
+
+  function getMondayOfWeek(date) {
+    const d = new Date(date);
+    const day = d.getDay() || 7;
+    d.setDate(d.getDate() - day + 1);
+    d.setHours(0,0,0,0);
+    return d;
+  }
+
+  function getDayIndex(date) {
+    // 0 = Monday, 6 = Sunday
+    return (date.getDay() + 6) % 7;
+  }
+
+  function getDayKey(date) {
+    return date.toISOString().split('T')[0];
+  }
+
+  function getCurrentWeekDays() {
+    const monday = getMondayOfWeek(new Date());
+    return Array.from({length: 7}, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      return d;
+    });
+  }
+
+  function isToday(date) {
+    const today = new Date();
+    return getDayKey(date) === getDayKey(today);
+  }
+
+  function isFuture(date) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    return date > today;
+  }
+
+  function getCurrentWeekDone() {
+    const weekKey = getWeekKey(new Date());
+    return state.weekData[weekKey] || [];
+  }
+
+  function isTodayDone() {
+    const todayKey = getDayKey(new Date());
+    return getCurrentWeekDone().includes(todayKey);
+  }
+
+  // ── RENDER ────────────────────────────────────────────────────────
+  function renderTracker() {
+    const done = getCurrentWeekDone();
+    const count = done.length;
+    const goal = state.weekGoal;
+    const pct = Math.min(count / goal, 1);
+    const circumference = 2 * Math.PI * 65; // ~408.4
+
+    // Ring
+    const ring = document.getElementById('ringProgress');
+    ring.style.strokeDashoffset = circumference * (1 - pct);
+
+    // Counts
+    document.getElementById('ringCount').textContent = count;
+    document.getElementById('ringGoalText').textContent = `de ${goal}`;
+    document.getElementById('habitNameDisplay').textContent = state.habitName;
+    document.getElementById('habitEmoji').textContent = state.emoji;
+
+    // Week label
+    const wk = getWeekKey(new Date());
+    document.getElementById('weekLabel').textContent = wk.replace('-', ' · ');
+
+    // Complete badge
+    const badge = document.getElementById('completeBadge');
+    badge.classList.toggle('visible', count >= goal);
+
+    // Days grid
+    const grid = document.getElementById('daysGrid');
+    grid.innerHTML = '';
+    const days = getCurrentWeekDays();
+    days.forEach((d, i) => {
+      const col = document.createElement('div');
+      col.className = 'day-col';
+
+      const label = document.createElement('div');
+      label.className = 'day-name';
+      label.textContent = DAY_NAMES[i];
+
+      const cell = document.createElement('div');
+      cell.className = 'day-cell';
+      const key = getDayKey(d);
+      if (done.includes(key)) cell.classList.add('done');
+      if (!isFuture(d)) {
+        cell.style.cursor = 'pointer';
+        cell.addEventListener('click', () => toggleDay(d));
+      } else {
+        cell.style.opacity = '0.3';
+        cell.style.cursor = 'default';
+      }
+      if (isToday(d)) {
+        cell.style.outline = '2px solid var(--clay)';
+        cell.style.outlineOffset = '2px';
+      }
+
+      col.appendChild(label);
+      col.appendChild(cell);
+      grid.appendChild(col);
+    });
+
+    // Log button
+    const logBtn = document.getElementById('logBtn');
+    if (isTodayDone()) {
+      logBtn.textContent = '✓ Registrado hoy';
+      logBtn.classList.add('done-today');
+    } else {
+      logBtn.textContent = '+ Registrar hoy';
+      logBtn.classList.remove('done-today');
+    }
+  }
+
+  function toggleDay(date) {
+    const weekKey = getWeekKey(date);
+    if (!state.weekData[weekKey]) state.weekData[weekKey] = [];
+    const key = getDayKey(date);
+    const idx = state.weekData[weekKey].indexOf(key);
+    if (idx >= 0) {
+      state.weekData[weekKey].splice(idx, 1);
+    } else {
+      state.weekData[weekKey].push(key);
+    }
+    saveState();
+    renderTracker();
+  }
+
+  function showStatus(msg, duration = 2000) {
+    const el = document.getElementById('statusMsg');
+    el.textContent = msg;
+    el.classList.add('visible');
+    setTimeout(() => el.classList.remove('visible'), duration);
+  }
+
+  // ── SETUP ─────────────────────────────────────────────────────────
+  function showSetup() {
+    document.getElementById('setupScreen').classList.add('active');
+    document.getElementById('trackerScreen').classList.remove('active');
+    if (state.habitName) document.getElementById('habitNameInput').value = state.habitName;
+    // sync emoji
+    document.querySelectorAll('.emoji-opt').forEach(e => {
+      e.classList.toggle('selected', e.dataset.emoji === state.emoji);
+    });
+    // sync goal
+    document.querySelectorAll('.goal-btn').forEach(b => {
+      b.classList.toggle('selected', parseInt(b.dataset.val) === state.weekGoal);
+    });
+  }
+
+  function showTracker() {
+    document.getElementById('setupScreen').classList.remove('active');
+    document.getElementById('trackerScreen').classList.add('active');
+    renderTracker();
+  }
+
+  // ── EVENTS ────────────────────────────────────────────────────────
+  document.querySelectorAll('.emoji-opt').forEach(opt => {
+    opt.addEventListener('click', () => {
+      document.querySelectorAll('.emoji-opt').forEach(e => e.classList.remove('selected'));
+      opt.classList.add('selected');
+    });
+  });
+
+  document.querySelectorAll('.goal-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.goal-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    });
+  });
+
+  document.getElementById('saveSetupBtn').addEventListener('click', () => {
+    const name = document.getElementById('habitNameInput').value.trim();
+    if (!name) { document.getElementById('habitNameInput').focus(); return; }
+    const emoji = document.querySelector('.emoji-opt.selected')?.dataset.emoji || '🏋️';
+    const goal = parseInt(document.querySelector('.goal-btn.selected')?.dataset.val || '4');
+    state.habitName = name;
+    state.emoji = emoji;
+    state.weekGoal = goal;
+    saveState();
+    showTracker();
+  });
+
+  document.getElementById('logBtn').addEventListener('click', () => {
+    if (isTodayDone()) return;
+    toggleDay(new Date());
+    const done = getCurrentWeekDone().length;
+    const msgs = [
+      'así se hace ✦',
+      'un día más, un paso más',
+      'constancia es todo',
+      '¡vas muy bien!',
+      done >= state.weekGoal ? '¡meta de la semana! ✦' : `${done} de ${state.weekGoal} esta semana`
+    ];
+    showStatus(msgs[Math.floor(Math.random() * msgs.length)]);
+  });
+
+  document.getElementById('settingsBtn').addEventListener('click', showSetup);
+
+  // ── INIT ──────────────────────────────────────────────────────────
+  loadState();
+  if (state.habitName) {
+    showTracker();
+  } else {
+    showSetup();
+  }
+</script>
+</body>
+</html>
